@@ -34,26 +34,26 @@ namespace forest_detail {
 
 /// A cursor that reads edges and advances towards an end position.
 template <class I, class S = I>
-concept EdgeTraversal = EdgeReadable<I> && requires(I& i, const S& end) {
+concept edge_traversal = edge_readable<I> && requires(I& i, const S& end) {
     ++i;
     { i != end } -> std::convertible_to<bool>;
 };
 
 /// An edge traversal that also reads element values.
 template <class I>
-concept EdgeInput = EdgeTraversal<I> && requires(I& i) { *i; };
+concept edge_input = edge_traversal<I> && requires(I& i) { *i; };
 
 /// A range whose positions can be compared and advanced while reading edges.
 template <class R>
-concept EdgeTraversalRange = requires(R& r) {
-    requires EdgeTraversal<std::remove_cvref_t<decltype(r.begin())>,
-                           std::remove_cvref_t<decltype(r.end())>>;
+concept edge_traversal_range = requires(R& r) {
+    requires edge_traversal<std::remove_cvref_t<decltype(r.begin())>,
+                            std::remove_cvref_t<decltype(r.end())>>;
 };
 
 /// A range of readable edge cursors with the same iterator and end types.
 template <class R>
-concept EdgeInputRange = requires(R& r) {
-    requires EdgeInput<std::remove_cvref_t<decltype(r.begin())>>;
+concept edge_input_range = requires(R& r) {
+    requires edge_input<std::remove_cvref_t<decltype(r.begin())>>;
     requires std::same_as<std::remove_cvref_t<decltype(r.begin())>,
                           std::remove_cvref_t<decltype(r.end())>>;
 };
@@ -77,12 +77,19 @@ namespace forests {
 ///
 /// @details
 /// ("Congruent" would be a nice name here, but in geometry that also implies reflection.)
-/// If both forests have a valid cached `size()` and they differ, returns `false` immediately.
+/// If both ranges expose valid cached sizes and the sizes differ, returns `false` immediately.
+/// Otherwise, time is linear in the edge visits compared.
 template <class Forest1, class Forest2>
-    requires forest_detail::EdgeTraversalRange<const Forest1> &&
-             forest_detail::EdgeTraversalRange<const Forest2>
+    requires forest_detail::edge_traversal_range<const Forest1> &&
+             forest_detail::edge_traversal_range<const Forest2>
 auto equal_shape(const Forest1& x, const Forest2& y) -> bool {
-    if (x.size_valid() && y.size_valid() && x.size() != y.size()) return false;
+    if constexpr (requires {
+                      {
+                          x.size_valid() && y.size_valid() && x.size() != y.size()
+                      } -> std::convertible_to<bool>;
+                  }) {
+        if (x.size_valid() && y.size_valid() && x.size() != y.size()) return false;
+    }
     auto pos{y.begin()};
     const auto end{y.end()};
     auto first{x.begin()};
@@ -169,7 +176,7 @@ auto transcribe(const R& range, O out, P proj, UP pred) {
 }
 
 /// Walks `[first, last)` using `is_leading` as the predicate (default transcribe behavior).
-template <forest_detail::EdgeInput I, class O, class P>
+template <forest_detail::edge_input I, class O, class P>
 auto transcribe(const I& first, const I& last, O out, P proj) {
     return transcribe(first, last, std::move(out), std::move(proj),
                       [](const auto& p) -> auto { return is_leading(p); });
@@ -177,7 +184,7 @@ auto transcribe(const I& first, const I& last, O out, P proj) {
 
 /// Range overload of `transcribe` with `is_leading` as the predicate.
 template <class R, class O, class P>
-    requires forest_detail::EdgeInputRange<const R>
+    requires forest_detail::edge_input_range<const R>
 auto transcribe(const R& range, O out, P proj) {
     return transcribe(std::cbegin(range), std::cend(range), std::move(out), std::move(proj));
 }
@@ -188,7 +195,7 @@ auto transcribe(const R& range, O out, P proj) {
 ///
 /// @details
 /// The result is a lossless encoding of forest shape plus leading values (see `unflatten`).
-template <forest_detail::EdgeInput I,
+template <forest_detail::edge_input I,
           class O> // models OutputIterator
 auto flatten(I first, const I& last, O out) {
     for (; first != last; ++first) {
@@ -224,7 +231,7 @@ auto unflatten(I first, I last, F& f) { // NOLINT(performance-unnecessary-value-
 ///
 /// Time and auxiliary space are linear in the number of input positions.
 /// For example, `transform_forest(f.begin(), f.end(), g, g.end(), projection)` appends to `g`.
-template <forest_detail::EdgeInput I, class Forest, class Projection>
+template <forest_detail::edge_input I, class Forest, class Projection>
 void transform_forest(I first,
                       I last,
                       Forest& destination,
@@ -249,7 +256,7 @@ void transform_forest(I first,
 ///
 /// Time and auxiliary space are linear in the number of input positions.
 /// See the position-taking `transform_forest` overload for an example.
-template <forest_detail::EdgeInput I, class Forest, class Projection>
+template <forest_detail::edge_input I, class Forest, class Projection>
 void transform_forest(I first, I last, Forest& destination, Projection projection) {
     transform_forest(first, last, destination, destination.end(), std::move(projection));
 }
@@ -258,7 +265,7 @@ void transform_forest(I first, I last, Forest& destination, Projection projectio
 ///
 /// Time and auxiliary space are linear in the source forest's size.
 /// See the iterator-taking `transform_forest` overload for an example.
-template <forest_detail::EdgeInputRange Source, class Forest, class Projection>
+template <forest_detail::edge_input_range Source, class Forest, class Projection>
 void transform_forest(Source source,
                       Forest& destination,
                       typename Forest::iterator position,
@@ -270,7 +277,7 @@ void transform_forest(Source source,
 ///
 /// Time and auxiliary space are linear in the source forest's size.
 /// See the iterator-taking `transform_forest` overload for an example.
-template <forest_detail::EdgeInputRange Source, class Forest, class Projection>
+template <forest_detail::edge_input_range Source, class Forest, class Projection>
 void transform_forest(Source source, Forest& destination, Projection projection) {
     transform_forest(source.begin(), source.end(), destination, destination.end(),
                      std::move(projection));

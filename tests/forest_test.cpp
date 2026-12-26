@@ -82,14 +82,14 @@ concept CanSetNext =
     requires(const I& i) { stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::set_next(i, i); };
 
 using int_forest = forest<int>;
-static_assert(FullorderIterator<int_forest::iterator>);
-static_assert(FullorderIterator<int_forest::const_iterator>);
-static_assert(FullorderIterator<int_forest::reverse_iterator>);
-static_assert(FullorderIterator<int_forest::const_reverse_iterator>);
-static_assert(FullorderIterator<depth_fullorder_iterator<int_forest::iterator>>);
-static_assert(FullorderIterator<depth_fullorder_iterator<int_forest::const_iterator>>);
-static_assert(!FullorderIterator<int_forest::child_iterator>);
-static_assert(!FullorderIterator<std::vector<int>::iterator>);
+static_assert(fullorder_iterator<int_forest::iterator>);
+static_assert(fullorder_iterator<int_forest::const_iterator>);
+static_assert(fullorder_iterator<int_forest::reverse_iterator>);
+static_assert(fullorder_iterator<int_forest::const_reverse_iterator>);
+static_assert(fullorder_iterator<depth_fullorder_iterator<int_forest::iterator>>);
+static_assert(fullorder_iterator<depth_fullorder_iterator<int_forest::const_iterator>>);
+static_assert(!fullorder_iterator<int_forest::child_iterator>);
+static_assert(!fullorder_iterator<std::vector<int>::iterator>);
 static_assert(!HasChildRange<int_forest::child_iterator>);
 static_assert(!CanFlatten<std::vector<int>::iterator>);
 static_assert(CanSetNext<int_forest::child_iterator>);
@@ -201,7 +201,7 @@ TEST_CASE("fullorder edges identify the same node and support both child ranges"
     const auto root = f.insert(f.end(), 17);
     f.insert(trailing_of(root), 23);
     const auto& cf = f;
-    const auto check_node = [](auto leading) {
+    const auto check_node = [](auto leading) -> void {
         const auto trailing = trailing_of(leading);
         CHECK(leading != trailing);
         CHECK(leading.equal_node(trailing));
@@ -224,7 +224,7 @@ TEST_CASE("read-only forest algorithms accept a filter with a capturing predicat
     const int omitted = *skipped;
     const auto filtered =
         filter_fullorder_range(f, [omitted](int x) -> bool { return x != omitted; });
-    static_assert(!FullorderIterator<decltype(filtered.begin())>);
+    static_assert(!fullorder_iterator<decltype(filtered.begin())>);
     static_assert(CanFlatten<decltype(filtered.begin())>);
 
     std::vector<std::optional<int>> flat;
@@ -233,14 +233,17 @@ TEST_CASE("read-only forest algorithms accept a filter with a capturing predicat
     CHECK(flat == expected);
 
     forest<int> transcribed;
-    forests::transcribe(filtered, forests::transcriber(transcribed), [](int x) { return x + 1; });
+    forests::transcribe(filtered, forests::transcriber(transcribed),
+                        [](int x) -> int { return x + 1; });
     forest<int> transformed;
-    transform_forest(filtered, transformed, [](int x) { return x + 1; });
+    transform_forest(filtered, transformed, [](int x) -> int { return x + 1; });
     std::vector<std::optional<int>> projected;
     forests::flatten(transcribed.begin(), transcribed.end(), std::back_inserter(projected));
     const std::vector<std::optional<int>> expected_projection{18, 30, std::nullopt, std::nullopt};
     CHECK(projected == expected_projection);
     CHECK(transformed == transcribed);
+    CHECK(forests::equal_shape(filtered, transformed));
+    CHECK_FALSE(forests::equal_shape(filtered, f));
 }
 
 /**************************************************************************************************/
