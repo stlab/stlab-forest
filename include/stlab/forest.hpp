@@ -34,7 +34,7 @@
 #include <iterator>
 #include <utility>
 
-#include <stlab/algorithm/reverse.hpp>
+#include <stlab/algorithm/node_reverse.hpp>
 #include <stlab/forest/config.hpp>
 #include <stlab/iterator/set_next.hpp>
 
@@ -200,7 +200,7 @@ private:
         pivot(_x);
     }
 
-    auto dereference() const -> reference { return *_x; }
+    [[nodiscard]] auto dereference() const -> reference { return *_x; }
 };
 
 /**************************************************************************************************/
@@ -275,7 +275,7 @@ private:
 
     void decrement() { _x = find_edge_reverse(std::prev(_x), Edge); }
 
-    auto dereference() const -> reference { return *_x; }
+    [[nodiscard]] auto dereference() const -> reference { return *_x; }
 };
 
 /**************************************************************************************************/
@@ -304,16 +304,16 @@ struct filter_fullorder_iterator {
         _x(x.base()), _inside(x._inside), _first(x._first), _last(x._last),
         _predicate(x._predicate) {}
 
-    auto predicate() const -> P { return _predicate; }
+    [[nodiscard]] auto predicate() const -> P { return _predicate; }
 
     [[nodiscard]] auto edge() const -> forest_edge { return this->base().edge(); }
     auto edge() -> forest_edge& { return this->base_reference().edge(); }
 
-    auto equal_node(const filter_fullorder_iterator& y) const -> bool {
+    [[nodiscard]] auto equal_node(const filter_fullorder_iterator& y) const -> bool {
         return this->base().equal_node(y.base());
     }
 
-    auto base() const -> I { return _x; }
+    [[nodiscard]] auto base() const -> I { return _x; }
     auto base_reference() -> I& { return _x; }
 
     auto operator*() const -> reference { return dereference(); }
@@ -393,7 +393,7 @@ private:
         this->base_reference() = i;
     }
 
-    auto dereference() const -> reference { return *_x; }
+    [[nodiscard]] auto dereference() const -> reference { return *_x; }
 };
 
 /**************************************************************************************************/
@@ -487,19 +487,21 @@ struct depth_fullorder_iterator {
     using iterator_category = typename std::iterator_traits<I>::iterator_category;
 
     depth_fullorder_iterator(difference_type d = 0) : _depth(d) {}
+    // Keep copy-only iterator types usable.
+    // NOLINTNEXTLINE(performance-unnecessary-value-param,modernize-pass-by-value)
     explicit depth_fullorder_iterator(I x, difference_type d = 0) : _x(x), _depth(d) {}
     template <class U>
     depth_fullorder_iterator(const depth_fullorder_iterator<U>& x) :
         _x(x.base()), _depth(x._depth) {}
 
-    auto depth() const -> difference_type { return _depth; }
+    [[nodiscard]] auto depth() const -> difference_type { return _depth; }
     [[nodiscard]] auto edge() const -> forest_edge { return this->base().edge(); }
     auto edge() -> forest_edge& { return _x.edge(); }
-    auto equal_node(depth_fullorder_iterator const& y) const -> bool {
+    [[nodiscard]] auto equal_node(depth_fullorder_iterator const& y) const -> bool {
         return this->base().equal_node(y.base());
     }
 
-    auto base() const -> I { return _x; }
+    [[nodiscard]] auto base() const -> I { return _x; }
 
     auto operator*() const -> reference { return dereference(); }
     auto operator->() const -> pointer { return &dereference(); }
@@ -549,7 +551,7 @@ private:
             _depth -= difference_type(static_cast<std::size_t>(old_edge) << 1) - 1;
     }
 
-    auto dereference() const -> reference { return *_x; }
+    [[nodiscard]] auto dereference() const -> reference { return *_x; }
 };
 
 /**************************************************************************************************/
@@ -582,7 +584,8 @@ struct node_base {
 
     std::array<std::array<node_ptr, 2>, 2> _nodes{nullptr};
 
-    node_base() :
+    // The forest sentinel is a node_base without a derived node.
+    node_base() : // NOLINT(bugprone-crtp-constructor-accessibility)
         _nodes{std::array{static_cast<node_ptr>(this), static_cast<node_ptr>(this)},
                std::array{static_cast<node_ptr>(this), static_cast<node_ptr>(this)}} {}
 };
@@ -611,7 +614,7 @@ struct forest_iterator {
 
     forest_iterator() = default;
 
-    forest_iterator(const forest_iterator& x) : _node(x._node), _edge(x._edge) {}
+    forest_iterator(const forest_iterator&) = default;
 
     auto operator=(const forest_iterator&) -> forest_iterator& = default;
 
@@ -656,8 +659,7 @@ private:
     friend struct forest_iterator;
     template <class>
     friend struct forest_const_iterator;
-    friend struct stlab::STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE()::unsafe::set_next_fn<
-        forest_iterator>;
+    friend struct stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::set_next_fn<forest_iterator>;
 
     using node_t = node<T>;
 
@@ -707,7 +709,7 @@ struct forest_const_iterator {
 
     forest_const_iterator() = default;
 
-    forest_const_iterator(const forest_const_iterator& x) : _node(x._node), _edge(x._edge) {}
+    forest_const_iterator(const forest_const_iterator&) = default;
 
     auto operator=(const forest_const_iterator&) -> forest_const_iterator& = default;
 
@@ -752,7 +754,7 @@ private:
     friend class stlab::STLAB_FOREST_VERSION_NAMESPACE()::forest;
     template <class>
     friend struct forest_const_iterator;
-    friend struct stlab::STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE()::unsafe::set_next_fn<
+    friend struct stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::set_next_fn<
         forest_const_iterator>;
 
     using node_t = const node<T>;
@@ -798,7 +800,7 @@ private:
 /**************************************************************************************************/
 
 STLAB_FOREST_VERSION_NAMESPACE_END()
-STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE_BEGIN()
+STLAB_ALGORITHM_VERSION_NAMESPACE_BEGIN()
 
 namespace unsafe {
 
@@ -820,7 +822,7 @@ struct set_next_fn<stlab::STLAB_FOREST_VERSION_NAMESPACE()::forest_detail::fores
 
 } // namespace unsafe
 
-STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE_END()
+STLAB_ALGORITHM_VERSION_NAMESPACE_END()
 STLAB_FOREST_VERSION_NAMESPACE_BEGIN()
 
 /**************************************************************************************************/
@@ -906,7 +908,7 @@ public:
     ///
     /// @note Some splices can invalidate cached sizes on source and destination forests.
     auto size() const -> size_type;
-    auto max_size() const -> size_type { return size_type(-1); }
+    auto max_size() const -> size_type { return static_cast<size_type>(-1); }
     auto size_valid() const -> bool { return _size != 0 || empty(); }
     auto empty() const -> bool {
         return begin() == end();
@@ -967,10 +969,8 @@ public:
 
         if (size_valid()) ++_size;
 
-        stlab::STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE()::unsafe::set_next(std::prev(position),
-                                                                           result);
-        stlab::STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE()::unsafe::set_next(std::next(result),
-                                                                           position);
+        stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::set_next(std::prev(position), result);
+        stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::set_next(std::next(result), position);
 
         return result;
     }
@@ -1006,7 +1006,7 @@ public:
 private:
     friend struct forest_detail::forest_iterator<value_type>;
     friend struct forest_detail::forest_const_iterator<value_type>;
-    friend struct stlab::STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE()::unsafe::set_next_fn<iterator>;
+    friend struct stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::set_next_fn<iterator>;
 
     mutable std::atomic<size_type> _size{0};
     forest_detail::node_base<node_t> _tail;
@@ -1037,7 +1037,7 @@ auto operator!=(const forest<T>& x, const forest<T>& y) -> bool {
 /**************************************************************************************************/
 
 STLAB_FOREST_VERSION_NAMESPACE_END()
-STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE_BEGIN()
+STLAB_ALGORITHM_VERSION_NAMESPACE_BEGIN()
 
 namespace unsafe {
 
@@ -1055,7 +1055,7 @@ struct set_next_fn<stlab::STLAB_FOREST_VERSION_NAMESPACE()::child_iterator<I>> {
 
 } // namespace unsafe
 
-STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE_END()
+STLAB_ALGORITHM_VERSION_NAMESPACE_END()
 STLAB_FOREST_VERSION_NAMESPACE_BEGIN()
 
 /**************************************************************************************************/
@@ -1112,13 +1112,10 @@ auto forest<T>::erase(const iterator& position) -> iterator {
     iterator trailing_next(std::next(trailing_of(position)));
 
     if (has_children(position)) {
-        stlab::STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE()::unsafe::set_next(leading_prior,
-                                                                           leading_next);
-        stlab::STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE()::unsafe::set_next(trailing_prior,
-                                                                           trailing_next);
+        stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::set_next(leading_prior, leading_next);
+        stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::set_next(trailing_prior, trailing_next);
     } else {
-        stlab::STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE()::unsafe::set_next(leading_prior,
-                                                                           trailing_next);
+        stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::set_next(leading_prior, trailing_next);
     }
 
     delete position._node;
@@ -1145,10 +1142,11 @@ auto forest<T>::splice(const iterator& position, forest<T>& x, iterator i) -> it
 /**************************************************************************************************/
 
 template <class T>
-auto forest<T>::insert(iterator pos, const const_child_iterator& f, const const_child_iterator& l)
-    -> iterator {
-    for (const_iterator first(f.base()), last(l.base()); first != last; ++first, ++pos) {
-        if (is_leading(first)) pos = insert(pos, *first);
+auto forest<T>::insert(iterator pos,
+                       const const_child_iterator& first,
+                       const const_child_iterator& last) -> iterator {
+    for (const_iterator current(first.base()), end(last.base()); current != end; ++current, ++pos) {
+        if (is_leading(current)) pos = insert(pos, *current);
     }
 
     return pos;
@@ -1176,11 +1174,10 @@ auto forest<T>::splice(const iterator& position,
 
     iterator back(std::prev(last.base()));
 
-    stlab::STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE()::unsafe::set_next(std::prev(first), last);
+    stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::set_next(std::prev(first), last);
 
-    stlab::STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE()::unsafe::set_next(std::prev(position),
-                                                                       first.base());
-    stlab::STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE()::unsafe::set_next(back, position);
+    stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::set_next(std::prev(position), first.base());
+    stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::set_next(back, position);
 
     return first.base();
 }
@@ -1212,8 +1209,8 @@ template <class T>
 void forest<T>::reverse(child_iterator first, child_iterator last) {
     iterator prior(first.base());
     --prior;
-    first = stlab::STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE()::unsafe::reverse_nodes(first, last);
-    stlab::STLAB_NODE_ALGORITHMS_VERSION_NAMESPACE()::unsafe::set_next(prior, first.base());
+    first = stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::reverse_nodes(first, last);
+    stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::set_next(prior, first.base());
 }
 
 /**************************************************************************************************/

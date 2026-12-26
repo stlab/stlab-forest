@@ -24,7 +24,8 @@
 
 /**************************************************************************************************/
 
-namespace stlab {
+// The inline version namespace is supplied by the configuration macro.
+namespace stlab { // NOLINT(modernize-concat-nested-namespaces)
 STLAB_FOREST_VERSION_NAMESPACE_BEGIN()
 namespace forests {
 
@@ -133,7 +134,7 @@ auto transcribe(const R& range, O out, P proj, UP pred) {
 template <class I, class O, class P>
 auto transcribe(const I& first, const I& last, O out, P proj) {
     return transcribe(first, last, std::move(out), std::move(proj),
-                      [](const auto& p) { return is_leading(p); });
+                      [](const auto& p) -> auto { return is_leading(p); });
 }
 
 /// Range overload of `transcribe` with `is_leading` as the predicate.
@@ -166,10 +167,12 @@ auto flatten(I first, const I& last, O out) {
 /// Rebuilds forest `f` from a flattened `std::optional` sequence (inverse of `flatten`).
 template <class I, // I models ForwardIterator; I::value_type == std::optional<T>
           class F> // F models Forest
-auto unflatten(I first, I last, F& f) {
+// Preserve the by-value iterator interface and support copy-only iterators.
+auto unflatten(I first, I last, F& f) { // NOLINT(performance-unnecessary-value-param)
     return forests::transcribe(
-        first, last, transcriber(f), [](const auto& x) { return *x; },
-        [](const auto& p) { return *p; });
+        // NOLINTNEXTLINE(performance-unnecessary-value-param)
+        first, last, transcriber(f), [](const auto& x) -> auto { return *x; },
+        [](const auto& p) -> auto { return *p; });
 }
 
 /**************************************************************************************************/

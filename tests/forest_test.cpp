@@ -1,7 +1,5 @@
 /**************************************************************************************************/
 
-#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
-
 // stdc++
 #include <algorithm>
 #include <cassert>
@@ -34,7 +32,7 @@ TEST_CASE("const forest adaptor iterators dereference their nodes") {
     const auto preorder = preorder_range(f).begin();
     const auto reverse = reverse_fullorder_range(f).begin();
     const auto depth = depth_range(f).begin();
-    const auto filtered = filter_fullorder_range(f, [](int) { return true; }).begin();
+    const auto filtered = filter_fullorder_range(f, [](int) -> bool { return true; }).begin();
     CHECK(*child == 2);
     CHECK(*preorder == 1);
     CHECK(*reverse == 1);
@@ -272,7 +270,7 @@ TEST_CASE("reverse_traversal") {
 
 template <typename Forest, typename T>
 auto find_node(Forest& f, const T& x) {
-    return std::find_if(f.begin(), f.end(), [&](const auto& v) { return v == x; });
+    return std::find_if(f.begin(), f.end(), [&](const auto& v) -> bool { return v == x; });
 }
 
 /**************************************************************************************************/
@@ -376,7 +374,8 @@ TEST_CASE("construction") {
     /* move construction */ {
         auto f_size{f.size()};
         auto f2 = std::move(f);
-        REQUIRE(f2 != f);
+        REQUIRE(f.empty()); // NOLINT(bugprone-use-after-move): Verify the moved-from state.
+        REQUIRE(f2 != decltype(f){});
         REQUIRE(f2.size() == f_size);
     }
 }
@@ -397,7 +396,8 @@ TEST_CASE("assignment") {
         auto f_size{f.size()};
         decltype(f) f2;
         f2 = std::move(f);
-        REQUIRE(f2 != f);
+        REQUIRE(f.empty()); // NOLINT(bugprone-use-after-move): Verify the moved-from state.
+        REQUIRE(f2 != decltype(f){});
         REQUIRE(f2.size() == f_size);
     }
 
@@ -455,7 +455,7 @@ TEST_CASE("test_transcribe_forest") {
     auto f1{big_test_forest()};
     stlab::forest<std::size_t> f2;
 
-    forests::transcribe(f1, forests::transcriber(f2), [](const std::string& x) {
+    forests::transcribe(f1, forests::transcriber(f2), [](const std::string& x) -> std::size_t {
         assert(!x.empty());
         return static_cast<std::size_t>(x.front());
     });

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 include(cmake/CPM.cmake)
-CPMAddPackage("gh:stlab/cpp-library@7.2.0")
+CPMAddPackage("gh:stlab/cpp-library@7.4.1")
 include("${cpp-library_SOURCE_DIR}/cpp-library.cmake")
 cpp_library_enable_dependency_tracking()
 
@@ -13,15 +13,16 @@ cpp_library_setup(
     NAMESPACE stlab
     HEADERS forest.hpp forest_algorithms.hpp
     TESTS forest_test.cpp transform_forest_test.cpp
+    SHARED_TEST_MAIN ON
     INSTALL_OPTION STLAB_FOREST_INSTALL
     ENABLE_THREADS OFF
 )
 
-CPMAddPackage("gh:stlab/stlab-node-algorithms@0.0.0")
+CPMAddPackage("gh:stlab/stlab-algorithm@4.0.1")
 target_link_libraries(stlab-forest INTERFACE
-    $<BUILD_INTERFACE:stlab::node-algorithms>
-    $<INSTALL_INTERFACE:stlab::$<1:node-algorithms>>)
-cpp_library_map_dependency("stlab::node-algorithms" "stlab-node-algorithms 0.0.0")
+    $<BUILD_INTERFACE:stlab::algorithm>
+    $<INSTALL_INTERFACE:stlab::$<1:algorithm>>)
+cpp_library_map_dependency("stlab::algorithm" "stlab-algorithm 4.0.1")
 
 configure_file(
     include/stlab/forest/config.hpp.in
