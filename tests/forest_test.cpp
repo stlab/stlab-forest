@@ -70,30 +70,31 @@ void check_mixed_positions(const forest_range<Mutable>& mut, const forest_range<
 }
 
 template <class I>
-concept HasChildRange = requires(I i) { child_range(i); };
+concept has_child_range = requires(I i) { child_range(i); };
 
 template <class I>
-concept CanFlatten = requires(I i, std::back_insert_iterator<std::vector<std::optional<int>>> out) {
-    forests::flatten(i, i, out);
-};
+concept can_flatten =
+    requires(I i, std::back_insert_iterator<std::vector<std::optional<int>>> out) {
+        forests::flatten(i, i, out);
+    };
 
 template <class I>
-concept CanSetNext =
+concept can_set_next =
     requires(const I& i) { stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::set_next(i, i); };
 
 using int_forest = forest<int>;
-static_assert(fullorder_iterator<int_forest::iterator>);
-static_assert(fullorder_iterator<int_forest::const_iterator>);
-static_assert(fullorder_iterator<int_forest::reverse_iterator>);
-static_assert(fullorder_iterator<int_forest::const_reverse_iterator>);
-static_assert(fullorder_iterator<depth_fullorder_iterator<int_forest::iterator>>);
-static_assert(fullorder_iterator<depth_fullorder_iterator<int_forest::const_iterator>>);
-static_assert(!fullorder_iterator<int_forest::child_iterator>);
-static_assert(!fullorder_iterator<std::vector<int>::iterator>);
-static_assert(!HasChildRange<int_forest::child_iterator>);
-static_assert(!CanFlatten<std::vector<int>::iterator>);
-static_assert(CanSetNext<int_forest::child_iterator>);
-static_assert(!CanSetNext<child_iterator<int_forest::reverse_iterator>>);
+static_assert(full_order_iterator<int_forest::iterator>);
+static_assert(full_order_iterator<int_forest::const_iterator>);
+static_assert(full_order_iterator<int_forest::reverse_iterator>);
+static_assert(full_order_iterator<int_forest::const_reverse_iterator>);
+static_assert(full_order_iterator<depth_fullorder_iterator<int_forest::iterator>>);
+static_assert(full_order_iterator<depth_fullorder_iterator<int_forest::const_iterator>>);
+static_assert(!full_order_iterator<int_forest::child_iterator>);
+static_assert(!full_order_iterator<std::vector<int>::iterator>);
+static_assert(!has_child_range<int_forest::child_iterator>);
+static_assert(!can_flatten<std::vector<int>::iterator>);
+static_assert(can_set_next<int_forest::child_iterator>);
+static_assert(!can_set_next<child_iterator<int_forest::reverse_iterator>>);
 
 } // namespace
 
@@ -224,8 +225,8 @@ TEST_CASE("read-only forest algorithms accept a filter with a capturing predicat
     const int omitted = *skipped;
     const auto filtered =
         filter_fullorder_range(f, [omitted](int x) -> bool { return x != omitted; });
-    static_assert(!fullorder_iterator<decltype(filtered.begin())>);
-    static_assert(CanFlatten<decltype(filtered.begin())>);
+    static_assert(!full_order_iterator<decltype(filtered.begin())>);
+    static_assert(can_flatten<decltype(filtered.begin())>);
 
     std::vector<std::optional<int>> flat;
     forests::flatten(filtered.begin(), filtered.end(), std::back_inserter(flat));

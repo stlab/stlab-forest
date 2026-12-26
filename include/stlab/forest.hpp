@@ -83,7 +83,7 @@ concept edge_readable = requires(const I& i) {
 /// Both `forest<T>::iterator` and `forest<T>::const_iterator` model this concept.
 /// See `trailing_of` and `child_range` for positioning and traversal.
 template <class I>
-concept fullorder_iterator =
+concept full_order_iterator =
     std::bidirectional_iterator<I> && requires(I& i, const I& a, const I& b) {
         requires std::derived_from<typename std::iterator_traits<I>::iterator_category,
                                    std::bidirectional_iterator_tag>;
@@ -98,13 +98,13 @@ concept fullorder_iterator =
 constexpr auto pivot(forest_edge e) { return forest_edge(static_cast<bool>(e) ^ 1); }
 
 /// Flips the edge on iterator `i` in place.
-template <fullorder_iterator I>
+template <full_order_iterator I>
 void pivot(I& i) {
     i.edge() = pivot(i.edge());
 }
 
 /// Returns a copy of `i` with its edge toggled (`pivot`).
-template <fullorder_iterator I>
+template <full_order_iterator I>
 auto pivot_of(I i) {
     pivot(i);
     return i;
@@ -113,14 +113,14 @@ auto pivot_of(I i) {
 /**************************************************************************************************/
 
 /// Positions `i` on the **leading** edge of the same node.
-template <fullorder_iterator I>
+template <full_order_iterator I>
 auto leading_of(I i) {
     i.edge() = forest_edge::leading;
     return i;
 }
 
 /// Positions `i` on the **trailing** edge of the same node.
-template <fullorder_iterator I>
+template <full_order_iterator I>
 auto trailing_of(I i) {
     i.edge() = forest_edge::trailing;
     return i;
@@ -156,7 +156,7 @@ auto is_trailing(const I& i) {
 /// the size of the subtree being skipped.
 ///
 /// @note Time complexity is linear in the number of fullorder steps along the search path.
-template <fullorder_iterator I>
+template <full_order_iterator I>
 auto find_parent(I i) -> I {
     do {
         i = std::next(trailing_of(i));
@@ -166,7 +166,7 @@ auto find_parent(I i) -> I {
 
 /**************************************************************************************************/
 
-template <fullorder_iterator I>
+template <full_order_iterator I>
 auto has_children(const I& i) -> bool {
     return !i.equal_node(std::next(leading_of(i)));
 }
@@ -175,7 +175,7 @@ auto has_children(const I& i) -> bool {
 
 /// Iterator over the **child sequence** of a node: adapts a fullorder iterator to visit only
 /// immediate children (skipping descendants).
-template <fullorder_iterator I>
+template <full_order_iterator I>
 struct child_iterator {
     using value_type = typename std::iterator_traits<I>::value_type;
     using difference_type = typename std::iterator_traits<I>::difference_type;
@@ -185,7 +185,7 @@ struct child_iterator {
 
     child_iterator() = default;
     explicit child_iterator(I x) : _x(std::move(x)) {}
-    template <fullorder_iterator U>
+    template <full_order_iterator U>
         requires std::convertible_to<U, I>
     child_iterator(const child_iterator<U>& u) : _x(u.base()) {}
 
@@ -237,7 +237,7 @@ private:
 /**************************************************************************************************/
 
 /// Advances `x` forward until `x.edge() == edge` (or returns last such position).
-template <fullorder_iterator I>
+template <full_order_iterator I>
 auto find_edge(I x, forest_edge edge) -> I {
     while (x.edge() != edge)
         ++x;
@@ -245,7 +245,7 @@ auto find_edge(I x, forest_edge edge) -> I {
 }
 
 /// Advances `x` backward until `x.edge() == edge`.
-template <fullorder_iterator I>
+template <full_order_iterator I>
 auto find_edge_reverse(I x, forest_edge edge) -> I {
     while (x.edge() != edge)
         --x;
@@ -256,7 +256,7 @@ auto find_edge_reverse(I x, forest_edge edge) -> I {
 
 /// Fullorder iterator restricted to a single edge kind: visits only **leading** or **trailing**
 /// positions (e.g. preorder vs. postorder when `Edge` is fixed).
-template <fullorder_iterator I, forest_edge Edge>
+template <full_order_iterator I, forest_edge Edge>
 struct edge_iterator {
     using value_type = typename std::iterator_traits<I>::value_type;
     using difference_type = typename std::iterator_traits<I>::difference_type;
@@ -266,7 +266,7 @@ struct edge_iterator {
 
     edge_iterator() = default;
     explicit edge_iterator(const I& x) : _x(find_edge(x, Edge)) {}
-    template <fullorder_iterator U>
+    template <full_order_iterator U>
         requires std::convertible_to<U, I>
     edge_iterator(const edge_iterator<U, Edge>& u) : _x(u.base()) {}
 
@@ -315,8 +315,9 @@ private:
 /// Fullorder iterator that **visits** only positions whose values satisfy predicate `P` (skipping
 /// others by advancing through the underlying fullorder sequence).
 ///
-/// If `P` cannot be default constructed or assigned, this type does not model `fullorder_iterator`.
-template <fullorder_iterator I, class P> // P models UnaryPredicate of value_type(I)
+/// If `P` cannot be default constructed or assigned, this type does not model
+/// `full_order_iterator`.
+template <full_order_iterator I, class P> // P models UnaryPredicate of value_type(I)
 struct filter_fullorder_iterator {
     using value_type = typename std::iterator_traits<I>::value_type;
     using difference_type = typename std::iterator_traits<I>::difference_type;
@@ -332,7 +333,7 @@ struct filter_fullorder_iterator {
     filter_fullorder_iterator(I f, I l) :
         _x(skip_forward(f, l, P())), _inside(true), _first(f), _last(l) {}
 
-    template <fullorder_iterator U>
+    template <full_order_iterator U>
         requires std::convertible_to<const U&, I>
     filter_fullorder_iterator(const filter_fullorder_iterator<U, P>& x) :
         _x(x._x), _inside(x._inside), _first(x._first), _last(x._last), _predicate(x._predicate) {}
@@ -380,7 +381,7 @@ struct filter_fullorder_iterator {
     }
 
 private:
-    template <fullorder_iterator, class>
+    template <full_order_iterator, class>
     friend struct filter_fullorder_iterator;
 
     I _x;
@@ -435,7 +436,7 @@ private:
 /**************************************************************************************************/
 
 /// Reverses the direction of a fullorder walk while preserving edge semantics (bidirectional).
-template <fullorder_iterator I>
+template <full_order_iterator I>
 struct reverse_fullorder_iterator {
     using iterator_type = I;
 
@@ -447,7 +448,7 @@ struct reverse_fullorder_iterator {
 
     reverse_fullorder_iterator() : _edge(forest_edge::trailing) {}
     explicit reverse_fullorder_iterator(I x) : _base(--x), _edge(pivot(_base.edge())) {}
-    template <fullorder_iterator U>
+    template <full_order_iterator U>
         requires std::convertible_to<const U&, I>
     reverse_fullorder_iterator(const reverse_fullorder_iterator<U>& x) :
         _base(x._base), _edge(x._edge) {}
@@ -498,7 +499,7 @@ struct reverse_fullorder_iterator {
     }
 
 private:
-    template <fullorder_iterator>
+    template <full_order_iterator>
     friend struct reverse_fullorder_iterator;
 
     I _base;
@@ -524,7 +525,7 @@ private:
 /**************************************************************************************************/
 
 /// Fullorder iterator that tracks **depth** in the tree as it advances or retreats.
-template <fullorder_iterator I>
+template <full_order_iterator I>
 struct depth_fullorder_iterator {
     using value_type = typename std::iterator_traits<I>::value_type;
     using difference_type = typename std::iterator_traits<I>::difference_type;
@@ -536,7 +537,7 @@ struct depth_fullorder_iterator {
     // Keep copy-only iterator types usable.
     // NOLINTNEXTLINE(performance-unnecessary-value-param,modernize-pass-by-value)
     explicit depth_fullorder_iterator(I x, difference_type d = 0) : _x(x), _depth(d) {}
-    template <fullorder_iterator U>
+    template <full_order_iterator U>
         requires std::convertible_to<U, I>
     depth_fullorder_iterator(const depth_fullorder_iterator<U>& x) :
         _x(x.base()), _depth(x.depth()) {}
@@ -1090,7 +1091,7 @@ namespace unsafe {
 
 /**************************************************************************************************/
 
-template <stlab::STLAB_FOREST_VERSION_NAMESPACE()::fullorder_iterator I>
+template <stlab::STLAB_FOREST_VERSION_NAMESPACE()::full_order_iterator I>
     requires requires(const I& x, const I& y) { unsafe::set_next(x, y); }
 struct set_next_fn<stlab::STLAB_FOREST_VERSION_NAMESPACE()::child_iterator<I>> {
     void operator()(const stlab::STLAB_FOREST_VERSION_NAMESPACE()::child_iterator<I>& x,
@@ -1264,7 +1265,7 @@ void forest<T>::reverse(child_iterator first, child_iterator last) {
 /**************************************************************************************************/
 
 /// First child iterator for the node referenced by fullorder iterator `x` (may equal `child_end`).
-template <fullorder_iterator I>
+template <full_order_iterator I>
 auto child_begin(const I& x) -> child_iterator<I> {
     return child_iterator<I>(std::next(leading_of(x)));
 }
@@ -1272,7 +1273,7 @@ auto child_begin(const I& x) -> child_iterator<I> {
 /**************************************************************************************************/
 
 /// One-past-last child iterator for the node referenced by `x` (half-open child sequence).
-template <fullorder_iterator I>
+template <full_order_iterator I>
 auto child_end(const I& x) -> child_iterator<I> {
     return child_iterator<I>(trailing_of(x));
 }
@@ -1329,7 +1330,7 @@ struct forest_range {
 /**************************************************************************************************/
 
 /// `forest_range` of `child_iterator` over the immediate children of the node at `x`.
-template <fullorder_iterator I>
+template <full_order_iterator I>
 auto child_range(const I& x) {
     return forest_range<child_iterator<I>>{child_begin(x), child_end(x)};
 }
@@ -1338,7 +1339,7 @@ auto child_range(const I& x) {
 
 /// Range of `filter_fullorder_iterator` over `x` using predicate `p`.
 template <class R, class P>
-    requires fullorder_iterator<typename R::iterator>
+    requires full_order_iterator<typename R::iterator>
 auto filter_fullorder_range(R& x, P p) {
     using iterator = filter_fullorder_iterator<typename R::iterator, P>;
 
@@ -1348,7 +1349,7 @@ auto filter_fullorder_range(R& x, P p) {
 
 /// `const` overload: filters over `const_iterator`s.
 template <class R, class P>
-    requires fullorder_iterator<typename R::const_iterator>
+    requires full_order_iterator<typename R::const_iterator>
 auto filter_fullorder_range(const R& x, P p) {
     using iterator = filter_fullorder_iterator<typename R::const_iterator, P>;
 
@@ -1360,7 +1361,7 @@ auto filter_fullorder_range(const R& x, P p) {
 
 /// Reverses the fullorder traversal of `x` (see `reverse_fullorder_iterator`).
 template <class R>
-    requires fullorder_iterator<typename R::iterator>
+    requires full_order_iterator<typename R::iterator>
 auto reverse_fullorder_range(R& x) {
     using iterator = reverse_fullorder_iterator<typename R::iterator>;
 
@@ -1369,7 +1370,7 @@ auto reverse_fullorder_range(R& x) {
 
 /// `const` overload.
 template <class R>
-    requires fullorder_iterator<typename R::const_iterator>
+    requires full_order_iterator<typename R::const_iterator>
 auto reverse_fullorder_range(const R& x) {
     using iterator = reverse_fullorder_iterator<typename R::const_iterator>;
 
@@ -1380,7 +1381,7 @@ auto reverse_fullorder_range(const R& x) {
 
 /// Fullorder walk with **depth** tracking over `x` (`depth_fullorder_iterator`).
 template <class R>
-    requires fullorder_iterator<typename R::iterator>
+    requires full_order_iterator<typename R::iterator>
 auto depth_range(R& x) {
     using iterator = depth_fullorder_iterator<typename R::iterator>;
 
@@ -1389,7 +1390,7 @@ auto depth_range(R& x) {
 
 /// `const` overload.
 template <class R>
-    requires fullorder_iterator<typename R::const_iterator>
+    requires full_order_iterator<typename R::const_iterator>
 auto depth_range(const R& x) {
     using iterator = depth_fullorder_iterator<typename R::const_iterator>;
 
@@ -1400,7 +1401,7 @@ auto depth_range(const R& x) {
 
 /// **Postorder** (trailing-edge) walk over `x`.
 template <class R>
-    requires fullorder_iterator<typename R::iterator>
+    requires full_order_iterator<typename R::iterator>
 auto postorder_range(R& x) {
     using iterator = edge_iterator<typename R::iterator, forest_edge::trailing>;
 
@@ -1409,7 +1410,7 @@ auto postorder_range(R& x) {
 
 /// `const` overload.
 template <class R>
-    requires fullorder_iterator<typename R::const_iterator>
+    requires full_order_iterator<typename R::const_iterator>
 auto postorder_range(const R& x) {
     using iterator = edge_iterator<typename R::const_iterator, forest_edge::trailing>;
 
@@ -1419,7 +1420,7 @@ auto postorder_range(const R& x) {
 /**************************************************************************************************/
 
 template <class R>
-    requires fullorder_iterator<typename R::iterator>
+    requires full_order_iterator<typename R::iterator>
 auto preorder_range(R& x) {
     using iterator = edge_iterator<typename R::iterator, forest_edge::leading>;
 
@@ -1428,7 +1429,7 @@ auto preorder_range(R& x) {
 
 /// `const` overload.
 template <class R>
-    requires fullorder_iterator<typename R::const_iterator>
+    requires full_order_iterator<typename R::const_iterator>
 auto preorder_range(const R& x) {
     using iterator = edge_iterator<typename R::const_iterator, forest_edge::leading>;
 
