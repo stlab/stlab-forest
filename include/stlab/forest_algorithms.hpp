@@ -49,10 +49,13 @@ template <class Forest1, class Forest2>
 auto equal_shape(const Forest1& x, const Forest2& y) -> bool {
     if (x.size_valid() && y.size_valid() && x.size() != y.size()) return false;
     auto pos{y.begin()};
-    for (auto first(x.begin()), last(x.end()); first != last; ++first, ++pos) {
+    const auto end{y.end()};
+    auto first{x.begin()};
+    const auto last{x.end()};
+    for (; first != last && pos != end; ++first, ++pos) {
         if (first.edge() != pos.edge()) return false;
     }
-    return true;
+    return first == last && pos == end;
 }
 
 /**************************************************************************************************/

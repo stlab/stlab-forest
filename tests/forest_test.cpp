@@ -451,6 +451,32 @@ TEST_CASE("test_equal_shape") {
 
 /**************************************************************************************************/
 
+TEST_CASE("equal_shape compares both ends after an unknown-count splice") {
+    forest<int> empty;
+    forest<int> one;
+    one.push_back(1);
+    forest<int> two;
+    two.push_back(2);
+    forest<int> source;
+    source.push_back(3);
+    two.splice(two.end(), source, forest<int>::child_iterator(source.begin()),
+               forest<int>::child_iterator(source.end()));
+
+    REQUIRE_FALSE(two.size_valid());
+    CHECK_FALSE(forests::equal_shape(empty, two));
+    CHECK_FALSE(forests::equal_shape(two, empty));
+    CHECK_FALSE(forests::equal_shape(one, two));
+    CHECK_FALSE(forests::equal_shape(two, one));
+
+    forest<int> matching;
+    matching.push_back(4);
+    matching.push_back(5);
+    CHECK(forests::equal_shape(matching, two));
+    CHECK(forests::equal_shape(two, matching));
+}
+
+/**************************************************************************************************/
+
 TEST_CASE("test_transcribe_forest") {
     auto f1{big_test_forest()};
     stlab::forest<std::size_t> f2;
