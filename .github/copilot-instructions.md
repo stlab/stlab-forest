@@ -41,11 +41,11 @@ instead.
 
 ## Architecture and invariants
 
-- `stlab::forest<T>` in `include\stlab\forest.hpp` owns an ordered hierarchy.
+- `stlab::forest<T>` in `include/stlab/forest.hpp` owns an ordered hierarchy.
   Its bidirectional fullorder traversal visits each node at a leading and a
   trailing edge. Preorder, postorder, child, reverse, depth, and filter
   iterators adapt that traversal.
-- `include\stlab\forest_algorithms.hpp` builds on fullorder edge events:
+- `include/stlab/forest_algorithms.hpp` builds on fullorder edge events:
   `equal_shape` compares structure, `flatten` and `unflatten` encode and
   reconstruct it, and `transform_forest` inserts projected nodes while
   preserving nesting.
@@ -62,10 +62,10 @@ instead.
 - Public forest declarations use the generated
   `STLAB_FOREST_VERSION_NAMESPACE` macros. References to algorithm internals
   use `STLAB_ALGORITHM_VERSION_NAMESPACE`; CMake generates
-  `stlab\forest\config.hpp` from `include\stlab\forest\config.hpp.in`.
+  `stlab/forest/config.hpp` from `include/stlab/forest/config.hpp.in`.
 - `cpp-library` manages shared configuration, including CMake presets and CI
   templates. Regenerate its files through the `init` preset when updating
   templates rather than editing generated files directly.
 - Tests use doctest with the shared test main configured by `cpp_library_setup`.
-  The Adobe material under `docs\legacy` describes the historical API; use the
+  The Adobe material under `docs/legacy` describes the historical API; use the
   current headers for STLab signatures.
