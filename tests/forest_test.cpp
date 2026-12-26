@@ -3,6 +3,7 @@
 // stdc++
 #include <algorithm>
 #include <cassert>
+#include <concepts>
 #include <cstddef>
 #include <iterator>
 #include <optional>
@@ -11,8 +12,10 @@
 #include <doctest/doctest.h>
 
 // stlab
+#include <stlab/algorithm/config.hpp>
 #include <stlab/forest.hpp>
 #include <stlab/forest_algorithms.hpp>
+#include <stlab/iterator/set_next.hpp>
 #include <string>
 #include <utility>
 #include <vector>
@@ -20,6 +23,229 @@
 /**************************************************************************************************/
 
 using namespace stlab;
+
+/**************************************************************************************************/
+
+namespace {
+
+struct copy_error {};
+
+struct copy_tracker {
+    int live{0};
+    int copies_before_throw{-1};
+};
+
+struct throwing_value {
+    throwing_value(copy_tracker& count, int value) : count(&count), value(value) { ++count.live; }
+    throwing_value(const throwing_value& x) : count(x.count), value(x.value) {
+        if (count->copies_before_throw > 0) {
+            --count->copies_before_throw;
+            if (count->copies_before_throw == 0) throw copy_error{};
+        }
+        ++count->live;
+    }
+    throwing_value(throwing_value&& x) noexcept : throwing_value(*x.count, x.value) {}
+    auto operator=(const throwing_value&) -> throwing_value& = delete;
+    auto operator=(throwing_value&&) -> throwing_value& = delete;
+    ~throwing_value() { --count->live; }
+
+    copy_tracker* count;
+    int value;
+};
+
+struct value_without_address {
+    int number;
+    auto operator&() -> value_without_address* = delete;
+    auto operator&() const -> const value_without_address* = delete;
+};
+
+template <class Mutable, class Const>
+void check_mixed_positions(const forest_range<Mutable>& mut, const forest_range<Const>& cnst) {
+    static_assert(std::convertible_to<Mutable, Const>);
+    static_assert(!std::constructible_from<Mutable, Const>);
+    CHECK((mut.begin() == cnst.begin()));
+    CHECK((cnst.begin() == mut.begin()));
+    CHECK((mut.begin() != cnst.end()));
+    CHECK((cnst.end() != mut.begin()));
+}
+
+template <class I>
+concept has_child_range = requires(I i) { child_range(i); };
+
+template <class I>
+concept can_flatten =
+    requires(I i, std::back_insert_iterator<std::vector<std::optional<int>>> out) {
+        forests::flatten(i, i, out);
+    };
+
+template <class I>
+concept can_set_next =
+    requires(const I& i) { stlab::STLAB_ALGORITHM_VERSION_NAMESPACE()::unsafe::set_next(i, i); };
+
+using int_forest = forest<int>;
+static_assert(full_order_iterator<int_forest::iterator>);
+static_assert(full_order_iterator<int_forest::const_iterator>);
+static_assert(full_order_iterator<int_forest::reverse_iterator>);
+static_assert(full_order_iterator<int_forest::const_reverse_iterator>);
+static_assert(full_order_iterator<depth_fullorder_iterator<int_forest::iterator>>);
+static_assert(full_order_iterator<depth_fullorder_iterator<int_forest::const_iterator>>);
+static_assert(!full_order_iterator<int_forest::child_iterator>);
+static_assert(!full_order_iterator<std::vector<int>::iterator>);
+static_assert(!has_child_range<int_forest::child_iterator>);
+static_assert(!can_flatten<std::vector<int>::iterator>);
+static_assert(can_set_next<int_forest::child_iterator>);
+static_assert(!can_set_next<child_iterator<int_forest::reverse_iterator>>);
+
+} // namespace
+
+TEST_CASE("failed forest copies destroy partially copied nodes") {
+    copy_tracker count;
+    {
+        forest<throwing_value> source;
+        const auto parent = source.insert(source.end(), throwing_value{count, 17});
+        source.insert(trailing_of(parent), throwing_value{count, 23});
+
+        SUBCASE("construction") {
+            count.copies_before_throw = 2;
+            CHECK_THROWS_AS(forest<throwing_value>{source}, copy_error);
+            CHECK(count.live == 2);
+        }
+
+        SUBCASE("assignment") {
+            forest<throwing_value> destination;
+            destination.push_back(throwing_value{count, 42});
+            count.copies_before_throw = 2;
+            CHECK_THROWS_AS(destination = source, copy_error);
+            CHECK(count.live == 3);
+            CHECK(destination.size() == 1);
+            CHECK(destination.begin()->value == 42);
+        }
+    }
+    CHECK(count.live == 0);
+}
+
+/**************************************************************************************************/
+
+TEST_CASE("forest adaptor positions compare across constness") {
+    forest<int> f;
+    const auto root = f.insert(f.end(), 17);
+    f.insert(trailing_of(root), 23);
+    f.insert(trailing_of(root), 29);
+    const auto& cf = f;
+    const int omitted = *child_begin(root);
+    const auto keep = [omitted](int x) -> bool { return x != omitted; };
+
+    check_mixed_positions(child_range(root), child_range(cf.begin()));
+    check_mixed_positions(preorder_range(f), preorder_range(cf));
+    check_mixed_positions(postorder_range(f), postorder_range(cf));
+    check_mixed_positions(reverse_fullorder_range(f), reverse_fullorder_range(cf));
+    check_mixed_positions(depth_range(f), depth_range(cf));
+    check_mixed_positions(filter_fullorder_range(f, keep), filter_fullorder_range(cf, keep));
+
+    const auto mutable_depth = std::next(depth_range(f).begin());
+    const decltype(depth_range(cf).begin()) const_depth(mutable_depth);
+    CHECK(*const_depth == 23);
+    CHECK(const_depth.depth() == 1);
+
+    const auto filtered = filter_fullorder_range(f, keep);
+    const auto const_filtered = filter_fullorder_range(cf, keep);
+    auto mutable_filter = filtered.begin();
+    ++mutable_filter;
+    CHECK(*mutable_filter == 29);
+    decltype(const_filtered.begin()) const_filter(mutable_filter);
+    ++const_filter;
+    CHECK(const_filter.edge() == forest_edge::trailing);
+    CHECK(*const_filter == 29);
+    ++const_filter;
+    CHECK(*const_filter == 17);
+    ++const_filter;
+    CHECK(const_filter == const_filtered.end());
+}
+
+TEST_CASE("reverse fullorder edge changes preserve the node and forward position") {
+    forest<int> f;
+    const auto root = f.insert(f.end(), 17);
+    f.insert(trailing_of(root), 23);
+    const auto& cf = f;
+    const auto reversed = reverse_fullorder_range(f);
+    const auto leading = reversed.begin();
+    const auto trailing = trailing_of(leading);
+    const auto last = std::prev(reversed.end());
+    CHECK(leading != trailing);
+    CHECK(leading.equal_node(trailing));
+    CHECK(trailing == last);
+    CHECK(trailing.base() == std::next(root));
+    const auto const_reversed = reverse_fullorder_range(cf);
+    const decltype(const_reversed.begin()) converted(trailing);
+    CHECK(converted == std::prev(const_reversed.end()));
+}
+
+TEST_CASE("forest iterator arrow does not invoke an overloaded address operator") {
+    forest<value_without_address> f;
+    const auto root = f.insert(f.end(), value_without_address{17});
+    f.insert(trailing_of(root), value_without_address{23});
+    const auto& cf = f;
+    const auto keep = [](const value_without_address&) -> bool { return true; };
+
+    f.begin()->number = 29;
+    CHECK(cf.begin()->number == 29);
+    CHECK(child_range(cf.begin()).begin()->number == 23);
+    CHECK(preorder_range(cf).begin()->number == 29);
+    CHECK(postorder_range(cf).begin()->number == 23);
+    CHECK(reverse_fullorder_range(cf).begin()->number == 29);
+    CHECK(depth_range(cf).begin()->number == 29);
+    CHECK(filter_fullorder_range(cf, keep).begin()->number == 29);
+}
+
+TEST_CASE("fullorder edges identify the same node and support both child ranges") {
+    forest<int> f;
+    const auto root = f.insert(f.end(), 17);
+    f.insert(trailing_of(root), 23);
+    const auto& cf = f;
+    const auto check_node = [](auto leading) -> void {
+        const auto trailing = trailing_of(leading);
+        CHECK(leading != trailing);
+        CHECK(leading.equal_node(trailing));
+        CHECK(*leading == *trailing);
+        const auto children = child_range(leading);
+        REQUIRE(children.begin() != children.end());
+        CHECK(*children.begin() == 23);
+        CHECK(std::next(children.begin()) == children.end());
+    };
+    check_node(root);
+    check_node(cf.begin());
+}
+
+TEST_CASE("read-only forest algorithms accept a filter with a capturing predicate") {
+    forest<int> f;
+    const auto root = f.insert(f.end(), 17);
+    const auto skipped = f.insert(trailing_of(root), 23);
+    f.insert(trailing_of(skipped), 41);
+    f.insert(trailing_of(root), 29);
+    const int omitted = *skipped;
+    const auto filtered =
+        filter_fullorder_range(f, [omitted](int x) -> bool { return x != omitted; });
+    static_assert(!full_order_iterator<decltype(filtered.begin())>);
+    static_assert(can_flatten<decltype(filtered.begin())>);
+
+    std::vector<std::optional<int>> flat;
+    forests::flatten(filtered.begin(), filtered.end(), std::back_inserter(flat));
+    const std::vector<std::optional<int>> expected{17, 29, std::nullopt, std::nullopt};
+    CHECK(flat == expected);
+
+    forest<int> transcribed;
+    forests::transcribe(filtered, forests::transcriber(transcribed),
+                        [](int x) -> int { return x + 1; });
+    forest<int> transformed;
+    transform_forest(filtered, transformed, [](int x) -> int { return x + 1; });
+    std::vector<std::optional<int>> projected;
+    forests::flatten(transcribed.begin(), transcribed.end(), std::back_inserter(projected));
+    const std::vector<std::optional<int>> expected_projection{18, 30, std::nullopt, std::nullopt};
+    CHECK(projected == expected_projection);
+    CHECK(transformed == transcribed);
+    CHECK(forests::equal_shape(filtered, transformed));
+    CHECK_FALSE(forests::equal_shape(filtered, f));
+}
 
 /**************************************************************************************************/
 
