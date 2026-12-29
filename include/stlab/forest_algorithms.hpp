@@ -30,6 +30,7 @@
 namespace stlab { // NOLINT(modernize-concat-nested-namespaces)
 STLAB_FOREST_VERSION_NAMESPACE_BEGIN()
 
+/// @cond
 namespace forest_detail {
 
 /// A cursor that reads edges and advances towards an end position.
@@ -60,6 +61,9 @@ concept edge_input_range = requires(R& r) {
 
 } // namespace forest_detail
 
+/// @endcond
+
+/// Shape comparison, transcription, and serialization of forest traversals.
 namespace forests {
 
 /** @defgroup stlab_forest_algorithms forest_algorithms
@@ -107,38 +111,53 @@ auto equal_shape(const Forest1& x, const Forest2& y) -> bool {
 /// @details
 /// Assignment inserts at the current position; `trailing()` advances past a trailing edge without
 /// inserting a node value.
+/// Use `transcriber(f)` with `transcribe` or `unflatten` to build a forest.
+/// Insertion costs match the container's `insert` operation.
 template <class Container>
 struct transcribe_iterator {
+    /// Identifies this adaptor as an output iterator.
     using iterator_category = std::output_iterator_tag;
+    /// No readable element type is supplied.
     using value_type = void;
+    /// No iterator-distance type is supplied.
     using difference_type = void;
+    /// No element pointer type is supplied.
     using pointer = void;
+    /// No element reference type is supplied.
     using reference = void;
+    /// The forest-like destination container.
     using container_type = Container;
 
+    /// Borrows `c` and starts inserting at fullorder position `i`.
     transcribe_iterator(Container& c, const typename Container::iterator& i) : _c{&c}, _i{i} {}
 
+    /// Returns this output iterator for assignment.
     constexpr auto operator*() -> auto& { return *this; }
+    /// Advances the insertion position by one fullorder step.
     constexpr auto operator++() -> auto& {
         ++_i;
         return *this;
     }
+    /// Advances the insertion position and returns the previous position.
     constexpr auto operator++(int) -> auto {
         auto result{*this};
         ++_i;
         return result;
     }
 
+    /// Inserts a copy of `value` and selects the new node's leading edge.
     constexpr auto operator=(const typename Container::value_type& value) -> auto& {
         _i = _c->insert(_i, value);
         return *this;
     }
 
+    /// Inserts `value` by move and selects the new node's leading edge.
     constexpr auto operator=(typename Container::value_type&& value) -> auto& {
         _i = _c->insert(_i, std::move(value));
         return *this;
     }
 
+    /// Selects the current node's trailing edge without inserting a value.
     constexpr auto trailing() { _i.edge() = forest_edge::trailing; }
 
 private:

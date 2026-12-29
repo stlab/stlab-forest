@@ -5,6 +5,7 @@
 #include <cassert>
 #include <concepts>
 #include <cstddef>
+#include <exception>
 #include <iterator>
 #include <optional>
 
@@ -26,9 +27,23 @@ using namespace stlab;
 
 /**************************************************************************************************/
 
+namespace incomplete_element_test {
+
+struct payload;
+using cursor = forest<payload>::iterator;
+using const_cursor = forest<payload>::const_iterator;
+
+void accept(cursor);
+void accept(const_cursor);
+
+static_assert(full_order_iterator<cursor>);
+static_assert(full_order_iterator<const_cursor>);
+
+} // namespace incomplete_element_test
+
 namespace {
 
-struct copy_error {};
+struct copy_error : std::exception {};
 
 struct copy_tracker {
     int live{0};

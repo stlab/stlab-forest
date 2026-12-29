@@ -15,14 +15,10 @@ cpp_library_setup(
     TESTS forest_test.cpp transform_forest_test.cpp
     SHARED_TEST_MAIN ON
     INSTALL_OPTION STLAB_FOREST_INSTALL
-    ENABLE_THREADS OFF
 )
 
 CPMAddPackage("gh:stlab/stlab-algorithm@4.0.1")
-target_link_libraries(stlab-forest INTERFACE
-    $<BUILD_INTERFACE:stlab::algorithm>
-    $<INSTALL_INTERFACE:stlab::$<1:algorithm>>)
-cpp_library_map_dependency("stlab::algorithm" "stlab-algorithm 4.0.1")
+target_link_libraries(stlab-forest INTERFACE stlab::algorithm)
 
 configure_file(
     include/stlab/forest/config.hpp.in
